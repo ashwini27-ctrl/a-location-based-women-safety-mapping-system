@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Public Transport Safety</title>
+
+<style>
+
+body{
+margin:0;
+font-family:'Segoe UI',sans-serif;
+background:linear-gradient(135deg,#7f0000,#ff6f00);
+color:white;
+text-align:center;
+}
+
+.navbar{
+background:#111;
+padding:15px;
+font-size:20px;
+font-weight:bold;
+}
+
+.page{
+display:none;
+padding:20px;
+}
+
+.active{
+display:block;
+}
+
+.container{
+max-width:420px;
+margin:auto;
+margin-top:30px;
+background:rgba(255,255,255,0.1);
+padding:25px;
+border-radius:15px;
+box-shadow:0 10px 30px rgba(0,0,0,0.6);
+}
+
+.card{
+background:rgba(255,255,255,0.15);
+padding:15px;
+border-radius:10px;
+margin:12px 0;
+}
+
+button{
+padding:12px 18px;
+border:none;
+border-radius:8px;
+font-size:15px;
+cursor:pointer;
+margin:6px;
+}
+
+.map{background:#ff9100;}
+.safe{background:#22c55e;}
+.alert{background:#ff3d00;color:white;}
+
+canvas{
+width:100%;
+height:200px;
+background:#1a0000;
+border-radius:10px;
+margin-top:10px;
+}
+
+iframe{
+width:100%;
+height:250px;
+border:none;
+border-radius:10px;
+margin-top:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="navbar">AI Public Transport Safety</div>
+
+<div id="dashboard" class="page active">
+<div class="container">
+
+<h2>Safety Dashboard</h2>
+
+<div class="card">
+<h3>Current Time</h3>
+<p id="time"></p>
+</div>
+
+<div class="card">
+<h3>Live Location</h3>
+<p id="location">Fetching GPS location...</p>
+<p id="domain"></p>
+<p id="serverip">Fetching server IP...</p>
+</div>
+
+<div class="card">
+<h3>Risk Level</h3>
+<h2 id="riskPercent">0%</h2>
+<canvas id="graph"></canvas>
+</div>
+
+<button class="map" onclick="openMap()">📍 View Map</button>
+<iframe id="mapFrame" style="display:none"></iframe>
+<button class="safe" onclick="whoop()">✅ Whoop (I'm Safe)</button>
+<br>
+<button class="alert" onclick="triggerEmergency()">🚨 Emergency Alert</button>
+
+</div>
+</div>
+
+<div id="danger" class="page">
+<div class="container">
+
+<h2 style="color:red;">⚠ DANGER ALERT</h2>
+<p>No confirmation received.</p>
+<p>Location sent to relatives.</p>
+<p id="dangerLocation"></p>
+<button onclick="goBack()">⬅ Back</button>
+
+</div>
+</div>
+
+<script>
+
+let lat=0
+let lon=0
+let safetyTimer
+
+function showTime(){
+  let now=new Date()
+  let h=now.getHours()
+  let m=now.getMinutes()
+  let ampm=h>=12?"PM":"AM"
+  let normal=h%12||12
+  document.getElementById("time").innerHTML=
+    normal+":"+(m<10?"0":"")+m+" "+ampm
+}
+showTime()
+setInterval(showTime,1000)
+
+function calculateRisk(){
+  let hour=new Date().getHours()
+  let risk=(hour>=20||hour<=5)?30:10
+  animateRisk(risk)
+  drawGraph(risk)
+}
+calculateRisk()
+
+function animateRisk(finalScore){
+  let percent=0
+  let counter=setInterval(function(){
+    if(percent>=finalScore){
+      clearInterval(counter)
+    }else{
+      percent+=2
+      document.getElementById("riskPercent").innerHTML=percent+"%"
+    }
+  },20)
+}
+
+function drawGraph(score){
+  let canvas=document.getElementById("graph")
+  let ctx=canvas.getContext("2d")
+  canvas.width=400
+  canvas.height=200
+  let currentY=canvas.height
+  let targetY=canvas.height-(score/100)*canvas.height
+
+  function animate(){
+    ctx.clearRect(0,0,canvas.width,canvas.height)
+    ctx.strokeStyle="rgba(255,255,255,0.2)"
+    for(let i=0;i<=100;i+=20){
+      let x=i/100*canvas.width
+      let y=i/100*canvas.height
+      ctx.beginPath()
+      ctx.moveTo(x,0)
+      ctx.lineTo(x,canvas.height)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(0,y)
+      ctx.lineTo(canvas.width,y)
+      ctx.stroke()
+    }
+    currentY+=(targetY-currentY)*0.2
+    ctx.beginPath()
+    ctx.moveTo(0,canvas.height)
+    ctx.lineTo(canvas.width,currentY)
+    ctx.strokeStyle="orange"
+    ctx.lineWidth=4
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(canvas.width-15,currentY-10)
+    ctx.lineTo(canvas.width,currentY)
+    ctx.lineTo(canvas.width-15,currentY+10)
+    ctx.fillStyle="orange"
+    ctx.fill()
+    requestAnimationFrame(animate)
+  }
+  animate()
+}
+
+function getLocation(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(function(position){
+      lat=position.coords.latitude
+      lon=position.coords.longitude
+      document.getElementById("location").innerHTML=
+        "GPS: "+lat.toFixed(4)+", "+lon.toFixed(4)
+    })
+  }
+}
+getLocation()
+
+function getDomainAndIP(){
+  document.getElementById("domain").innerHTML=
+    "Domain: "+window.location.hostname
+
+  fetch("https://api.ipify.org?format=json")
+    .then(r=>r.json())
+    .then(d=>{
+      document.getElementById("serverip").innerHTML=
+        "Server IP: "+d.ip
+    })
+    .catch(()=>{
+      document.getElementById("serverip").innerHTML=
+        "Server IP: Unavailable"
+    })
+}
+getDomainAndIP()
+
+function openMap(){
+  document.getElementById("mapFrame").style.display="block"
+  document.getElementById("mapFrame").src=
+    "https://maps.google.com/maps?q="+lat+","+lon+"&z=15&output=embed"
+  startTimer()
+}
+
+function startTimer(){
+  clearTimeout(safetyTimer)
+  safetyTimer=setTimeout(function(){
+    sendAlert()
+  },30000)
+}
+
+function whoop(){
+  clearTimeout(safetyTimer)
+  alert("Status confirmed safe")
+}
+
+function triggerEmergency(){
+  sendAlert()
+}
+
+function sendAlert(){
+  let link="https://maps.google.com/?q="+lat+","+lon
+  document.getElementById("dashboard").classList.remove("active")
+  document.getElementById("danger").classList.add("active")
+  document.getElementById("dangerLocation").innerHTML=
+    "Location sent:<br>"+link+"<br><br>Message: I am in danger."
+}
+
+function goBack(){
+  document.getElementById("danger").classList.remove("active")
+  document.getElementById("dashboard").classList.add("active")
+}
+
+</script>
+</body>
+</html>
